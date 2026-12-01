@@ -106,22 +106,26 @@
   }
 }
 
-/* The snow peaks behind the first screen, set in type (src/js/peaks.js): shade is ink by day and light is glow by night. */
+/* The snow peaks behind the first screen, a halftone of dots (src/js/peaks.js): ink dots on paper by day, light dots by night. */
 .hero-peaks {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  font-family: var(--font-mono);
-  font-size: 9px;
-  font-weight: 500;
-  color: var(--ink);
-  --peaks-tint: var(--qing);
-  --peaks-crest: var(--zhu);
+  --peaks-cell: 6px;
   --peaks-mode: ink;
   opacity: 0;
   transition: opacity 1.2s var(--ease);
+}
+
+/* on a phone the dots are larger, and stand back behind the words above the mountain */
+@media (max-width: 959.98px) {
+  .hero-peaks {
+    --peaks-cell: 7px;
+    -webkit-mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.1) 0%, rgb(0 0 0 / 0.14) 38%, #000 58%);
+    mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.1) 0%, rgb(0 0 0 / 0.14) 38%, #000 58%);
+  }
 }
 
 /* beside the words the mountains stand back behind them */
