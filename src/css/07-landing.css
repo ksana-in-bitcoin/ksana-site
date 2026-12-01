@@ -614,16 +614,8 @@
   --swatch: #0c5b72;
 }
 
-.chap--settle {
-  --swatch: #151f20;
-}
-
 .chap--seal {
   --swatch: #b5321c;
-}
-
-.chap--rebuild {
-  --swatch: #080d0e;
 }
 
 .chap-label {
@@ -641,13 +633,13 @@
 
 @media (min-width: 640px) {
   .chapters ol {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1040px) {
   .chapters ol {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
@@ -669,10 +661,6 @@
   padding-block: clamp(72px, 10vw, 128px);
   padding-left: max(var(--gutter), env(safe-area-inset-left, 0px), calc((100% - var(--act-wrap)) / 2));
   padding-right: max(var(--gutter), env(safe-area-inset-right, 0px), calc((100% - var(--act-wrap)) / 2));
-}
-
-.sec--marks + .act {
-  border-top: 1px solid var(--line);
 }
 
 .act-head,
@@ -755,10 +743,6 @@
   font-weight: 500;
   letter-spacing: -0.018em;
   color: var(--accent, var(--qing));
-}
-
-.act--settle .act-title em {
-  color: inherit;
 }
 
 .act--seal .act-title em {
@@ -1233,85 +1217,11 @@
   stroke-dasharray: 2 5;
 }
 
-/* 3. Settlement, on ink */
-.scene--settle .edge--faint,
-.scene--settle .blk--faint {
-  opacity: 0.35;
-}
-
-.scene--settle .blk--written,
-.scene--settle .blk--batch.is-on {
-  fill: var(--mo);
-}
-
-.scene--settle .brace {
-  stroke: var(--ink-3);
-  stroke-width: 1.5;
-}
-
-.scene--settle .tx {
-  fill: rgb(255 255 255 / 0.025);
-  stroke: var(--ink-3);
-  stroke-width: 1.5;
-}
-
-.scene--settle .tx-out {
-  fill: var(--line-strong);
-}
-
-.scene--settle .arrow,
-.scene--settle .land {
-  stroke: var(--ink-3);
-  stroke-width: 1.5;
-}
-
-.scene--settle .hex {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  fill: var(--ink-3);
-}
-
-.scene--settle .hex-dim {
-  fill: var(--ink-4);
-}
-
-.scene--settle .hex-key {
-  fill: var(--ink);
-  font-weight: 600;
-}
-
-.scene--settle .copy {
-  fill: var(--qing);
-}
-
-.scene--settle .btc,
-.scene--seal .btc {
-  fill: rgb(255 255 255 / 0.03);
-  stroke: var(--ink-3);
-  stroke-width: 1.5;
-}
-
-.scene--settle .btc--next {
-  stroke-dasharray: 5 5;
-}
-
-.scene--settle .btc--next.is-on {
-  fill: rgb(255 255 255 / 0.07);
-  stroke: var(--mo);
-  stroke-dasharray: none;
-}
-
-.scene--settle .btc-tx {
-  fill: var(--mo);
-}
-
-.scene--settle .link,
 .scene--seal .link {
   stroke: var(--ink-4);
 }
 
-/* 4. Finality, on ink until the seal floods it */
+/* 3. Settled and final, on ink until the seal floods it */
 .scene--seal .btc--data {
   fill: var(--mo);
   stroke: none;
@@ -1336,7 +1246,7 @@
   stroke: var(--ink-2);
 }
 
-/* 5. Two ways in, on paper */
+/* 4. Two ways in, on paper */
 .scene--door .blk--forced {
   stroke: var(--ink);
   stroke-width: 2.5;
@@ -1372,37 +1282,6 @@
 .scene--door .force {
   stroke: var(--ink);
   stroke-width: 2;
-}
-
-/* 6. Verification, at night */
-.scene--rebuild .p2p {
-  stroke: var(--ink-4);
-  stroke-width: 1.5;
-}
-
-.scene--rebuild .node {
-  fill: var(--ink);
-}
-
-.scene--rebuild .ghost .edge,
-.scene--rebuild .rebuilt .edge {
-  stroke: var(--qing);
-  stroke-opacity: 0.55;
-}
-
-.scene--rebuild .link {
-  stroke-opacity: 0.6;
-}
-
-.scene--rebuild .rise {
-  stroke: var(--qing);
-  stroke-width: 1.5;
-  stroke-opacity: 0.5;
-}
-
-.scene--rebuild .tick--small {
-  stroke: var(--ink);
-  stroke-width: 2.2;
 }
 
 /* The operation the story follows ------------------------------------------------------------------------------------ */
@@ -1645,132 +1524,6 @@
   }
 }
 
-/* The three marks, after the story that showed them */
-.sec--marks {
-  background: var(--bg-2);
-}
-
-.stages {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-}
-
-.stage {
-  --mark: 44px;
-  position: relative;
-  display: grid;
-  align-content: start;
-  grid-template-columns: var(--mark) minmax(0, 1fr);
-  column-gap: 20px;
-  padding-bottom: 40px;
-}
-
-.stage:last-child {
-  padding-bottom: 0;
-}
-
-.stage-mark {
-  grid-row: 1 / span 3;
-  position: relative;
-  z-index: 1;
-}
-
-.stage-mark svg {
-  display: block;
-  width: var(--mark);
-  height: var(--mark);
-}
-
-.stage::before {
-  content: "";
-  position: absolute;
-  left: calc(var(--mark) / 2);
-  top: calc(var(--mark) + 8px);
-  bottom: 8px;
-  width: 1px;
-  background: linear-gradient(var(--from), var(--to));
-}
-
-.stage:last-child::before {
-  display: none;
-}
-
-.stage--fast {
-  --from: var(--qing);
-  --to: var(--mo);
-}
-
-.stage--btc {
-  --from: var(--mo);
-  --to: var(--zhu);
-}
-
-.stage-time {
-  font-family: var(--font-label);
-  font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-  padding-top: 2px;
-}
-
-.stage--fast .stage-time {
-  color: var(--qing);
-}
-
-.stage--final .stage-time {
-  color: var(--zhu);
-}
-
-.stage-name {
-  margin-top: 6px;
-  font-family: var(--font-serif);
-  font-size: clamp(1.4rem, 1.2rem + 0.8vw, 1.75rem);
-  font-weight: 600;
-  line-height: 1.15;
-}
-
-.stage-text {
-  margin-top: 10px;
-  max-width: 30rem;
-  color: var(--ink-2);
-}
-
-@media (min-width: 900px) {
-  /* the three columns share their rows, so that the names line up when one time takes two lines */
-  .stages {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: repeat(4, auto);
-    column-gap: 48px;
-  }
-  .stage {
-    --mark: 52px;
-    grid-row: span 4;
-    grid-template-rows: subgrid;
-    grid-template-columns: minmax(0, 1fr);
-    padding-bottom: 0;
-  }
-  .stage-time {
-    align-self: end;
-  }
-  .stage-mark {
-    grid-row: auto;
-    margin-bottom: 26px;
-  }
-  .stage::before {
-    left: calc(var(--mark) + 14px);
-    right: -34px;
-    top: calc(var(--mark) / 2);
-    bottom: auto;
-    width: auto;
-    height: 1px;
-    background: linear-gradient(90deg, var(--from), var(--to));
-  }
-}
-
 /* Why Ksana, at night: a ledger of reasons between hairlines */
 .points {
   list-style: none;
@@ -1969,83 +1722,6 @@
   }
   .build .sec-head {
     margin-bottom: 36px;
-  }
-}
-
-/* Run it */
-.run {
-  display: grid;
-  gap: 16px;
-}
-
-.run-card {
-  position: relative;
-  display: grid;
-  gap: 10px;
-  align-content: start;
-  padding: 26px 24px 24px;
-  border: 1px solid var(--line);
-  border-radius: var(--r-panel);
-  background: var(--surface);
-  transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.2s var(--ease);
-}
-
-.run-num {
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  color: var(--ink-3);
-}
-
-.run-card h3 {
-  font-family: var(--font-serif);
-  font-size: 1.4rem;
-  font-weight: 600;
-  line-height: 1.2;
-}
-
-.run-card p {
-  color: var(--ink-2);
-}
-
-.run-cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 6px;
-  font-weight: 550;
-  color: var(--ink);
-}
-
-.run-cta::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-
-.run-cta .icon {
-  width: 18px;
-  height: 18px;
-  transition: transform 0.25s var(--ease);
-}
-
-@media (hover: hover) {
-  .run-card:hover {
-    border-color: var(--line-strong);
-    box-shadow: var(--shadow);
-    transform: translateY(-2px);
-  }
-  .run-card:hover .run-cta .icon {
-    transform: translateX(3px);
-  }
-}
-
-@media (min-width: 900px) {
-  .run {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
   }
 }
 
