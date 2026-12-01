@@ -1,4 +1,4 @@
-// The landing page (D-125): the six acts that the scroll plays, the operation the story follows, the
+// The landing page (D-125): the four acts that the scroll plays, the operation the story follows, the
 // top bar taking the color of the field under it, and the signet's live readings. Without it, or with reduced motion,
 // the page shows the same drawings in their final state, one section after another.
 
