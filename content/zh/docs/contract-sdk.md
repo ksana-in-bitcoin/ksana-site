@@ -336,7 +336,7 @@ pub const MAX_ASSET_DECIMALS: u8 = 18;
 ksana-contract-sdk = { path = "../ksana/crates/ksana-contract-sdk", features = ["standards"] }
 ```
 
-在 Playground 里，“KS-20 代币”、“NFT”和“AMM”页面用它构建，其他页面不用。
+在 Playground 里，“KS-20 代币”、“KS-721 NFT”和“AMM”页面用它构建，其他页面不用。
 
 ### `standard`
 
