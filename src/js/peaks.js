@@ -1,20 +1,39 @@
-// The snow peaks behind the first screen, set in type. scripts/make-peaks.mjs draws the mountains into a small picture
-// (how bright the ground is, how far, how much of it shows through the mist); here every cell of a grid of monospace
-// glyphs reads the picture where it lies and becomes a character: the denser the darker in daylight, the denser the
-// brighter at night, with slashes and underscores along the skylines. Mist drifts across the mountains' feet and a
-// little snow falls, where motion is welcome. Without this script the first screen is the same page without a backdrop.
+// The snow peaks behind the first screen, as a halftone. scripts/make-peaks.mjs draws the mountains into a small picture
+// (how bright the ground is, how far, how much of it shows through the mist); here every cell of a square grid reads the
+// picture where it lies, is shaded in colour (a dawn sky over cold ranges, the first sun on the summit's snow, mist at
+// their feet) and is drawn as one dot whose size is its strength, ordered-dithered so that gradients read as texture.
+// The mist drifts and a few stars breathe, where motion is welcome. Without this script the first screen is the same
+// page without a backdrop.
 //
 // <canvas data-peaks data-src="…peaks.png" data-at=".dial" data-summit="0 -0.1" data-span="3.4">: the summit stands at
 // the middle of the element data-at names, moved by data-summit times that element's width, and the whole picture is
 // data-span times as wide as it. data-ebb="0.42 0.64" lets the mountains dissolve between those two distances below the
 // element's middle, again in its widths. Without data-at the numbers are fractions of the canvas itself.
-// The canvas's own style gives the rest: font-size the size of a glyph, color the ink, --peaks-tint the second color,
-// --peaks-mode whether shade is ink (daylight) or light is glow (night), and --peaks-crest, where it is set, the color
-// of the first sun on the lit snow of the summit.
+// The canvas's style gives the rest: --peaks-cell the side of a cell, and --peaks-mode whether the page is paper (ink
+// dots, larger where darker) or night (light dots, larger where brighter).
 
-const RAMP = ' .·:;-=+*x#%@';
-const FPS = 10;
+const FPS = 12;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+// 4×4 ordered dither, centred on 0
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => v / 16 - 0.47);
+// the radius of each of the three dots, in cells
+const DOT = [0, 0.17, 0.3, 0.44];
+
+const hex = (h) => [1, 3, 5].map((k) => parseInt(h.slice(k, k + 2), 16) / 255);
+const mixc = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+// Two palettes: dots of ink on the paper by day, dots of light on the night page
+const THEMES = {
+  paper: {
+    zenith: hex('#5d7fb0'), sky: hex('#a7bdd8'), dawn: hex('#f1c39a'),
+    near: hex('#1f2b47'), far: hex('#7c93b8'), snow: hex('#9db1cf'), crest: hex('#d9653f'), mist: hex('#b9c7da'),
+  },
+  night: {
+    zenith: hex('#16234a'), sky: hex('#2f4275'), dawn: hex('#d98b62'),
+    near: hex('#25335a'), far: hex('#6a80b4'), snow: hex('#e4ebf7'), crest: hex('#ffb27a'), mist: hex('#7f91b8'),
+  },
+};
 
 const clamp = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smooth = (a, b, x) => {
@@ -70,31 +89,27 @@ export async function peaks(canvas) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return () => {};
   const pic = await load(canvas.dataset.src);
-  try {
-    await document.fonts.load(`${getComputedStyle(canvas).fontSize} ${getComputedStyle(canvas).fontFamily}`);
-  } catch {}
   const at = canvas.dataset.at ? document.querySelector(canvas.dataset.at) : null;
   const [dx, dy] = (canvas.dataset.summit || '0.5 0.3').split(' ').map(Number);
   const span = Number(canvas.dataset.span || 1.4);
   const [e0, e1] = (canvas.dataset.ebb || '').split(' ').map(Number);
 
-  // the grid: for each cell how much of the ground shows, the shade or the light it carries, how much of the first sun
-  // it catches, the character of a skyline or 0, how high it stands in the picture and a number of its own for the
-  // order it appears in
+  // the grid: for each cell how much of the ground shows, how bright and how far it is, how much of the first sun it
+  // catches, how high it stands in the picture, how much sky it shows and where in it, and a number of its own
   let cols = 0;
   let rows = 0;
-  let cw = 0;
-  let ch = 0;
-  let size = 0;
+  let cell = 6;
   let cover = new Float32Array(0);
-  let value = new Float32Array(0);
+  let bright = new Float32Array(0);
+  let far = new Float32Array(0);
   let crest = new Float32Array(0);
-  let line = new Uint8Array(0);
   let high = new Float32Array(0);
+  let sky = new Float32Array(0);
+  let skyAt = new Float32Array(0);
+  let warm = new Float32Array(0);
   let rank = new Float32Array(0);
-  let glow = false;
-  let inks = ['#000', '#000', ''];
-  let flakes = [];
+  let night = false;
+  let pal = THEMES.paper;
   let born = 0;
 
   function sample(bx, by, out) {
@@ -114,7 +129,7 @@ export async function peaks(canvas) {
     const p = (x, y, k) => data[(y * width + x) * 4 + k];
     const mix = (k) => (p(x0, y0, k) * (1 - fx) + p(x1, y0, k) * fx) * (1 - fy) + (p(x0, y1, k) * (1 - fx) + p(x1, y1, k) * fx) * fy;
     out[0] = mix(0) / 255;
-    out[1] = p(fx < 0.5 ? x0 : x1, fy < 0.5 ? y0 : y1, 1) / 255;
+    out[1] = mix(1) / 255;
     out[2] = mix(2) / 255;
   }
 
@@ -128,15 +143,11 @@ export async function peaks(canvas) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    size = parseFloat(style.fontSize) || 10;
-    ctx.font = `${style.fontWeight} ${size}px ${style.fontFamily}`;
-    ctx.textBaseline = 'middle';
-    cw = ctx.measureText('M'.repeat(64)).width / 64;
-    ch = Math.round(size * 1.18);
-    cols = Math.ceil(w / cw);
-    rows = Math.ceil(h / ch);
-    glow = style.getPropertyValue('--peaks-mode').trim() === 'glow';
-    inks = [style.color, style.getPropertyValue('--peaks-tint').trim() || style.color, style.getPropertyValue('--peaks-crest').trim()];
+    cell = parseFloat(style.getPropertyValue('--peaks-cell')) || 6;
+    cols = Math.ceil(w / cell);
+    rows = Math.ceil(h / cell);
+    night = style.getPropertyValue('--peaks-mode').trim() === 'glow';
+    pal = night ? THEMES.night : THEMES.paper;
 
     // where the summit stands and how many pixels of the screen one pixel of the picture takes
     let px = dx * w;
@@ -144,6 +155,7 @@ export async function peaks(canvas) {
     let scale = (span * w) / pic.width;
     let ebbFrom = e0 * h;
     let ebbTo = e1 * h;
+    let unit = w;
     if (at) {
       const r = at.getBoundingClientRect();
       px = r.left - box.left + r.width / 2 + dx * r.width;
@@ -151,138 +163,119 @@ export async function peaks(canvas) {
       scale = (span * r.width) / pic.width;
       ebbFrom = r.top - box.top + r.height / 2 + e0 * r.width;
       ebbTo = r.top - box.top + r.height / 2 + e1 * r.width;
+      unit = r.width;
     }
+    // the sun is low on the left of the summit, just below the skyline
+    const sunX = px - 0.7 * unit;
+    const sunY = py + 0.32 * unit;
 
     const n = cols * rows;
     cover = new Float32Array(n);
-    value = new Float32Array(n);
+    bright = new Float32Array(n);
+    far = new Float32Array(n);
     crest = new Float32Array(n);
-    line = new Uint8Array(n);
     high = new Float32Array(n);
+    sky = new Float32Array(n);
+    skyAt = new Float32Array(n);
+    warm = new Float32Array(n);
     rank = new Float32Array(n);
-    const far = new Float32Array(n);
     const s = [0, 0, 0];
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const i = r * cols + c;
-        const bx = pic.sx + ((c + 0.5) * cw - px) / scale;
-        let bright = 0;
-        let shown = 0;
-        // a cell is taller than it is wide: the mean of its upper and lower half
-        for (const k of [0.25, 0.75]) {
-          sample(bx, pic.sy + ((r + k) * ch - py) / scale, s);
-          bright += s[0] / 2;
-          shown += s[2] / 2;
-        }
-        sample(bx, pic.sy + ((r + 0.5) * ch - py) / scale, s);
+        const x = (c + 0.5) * cell;
+        const y = (r + 0.5) * cell;
+        sample(pic.sx + (x - px) / scale, pic.sy + (y - py) / scale, s);
+        const ebb = ebbTo > ebbFrom ? 1 - smooth(ebbFrom, ebbTo, y) : 1;
+        cover[i] = s[2] * ebb;
+        bright[i] = s[0];
         far[i] = s[1];
-        cover[i] = ebbTo > ebbFrom ? shown * (1 - smooth(ebbFrom, ebbTo, (r + 0.5) * ch)) : shown;
-        value[i] = glow ? 0.06 + 0.94 * bright : 1 - 0.92 * bright;
-        // the sun reaches the summit first: the lit snow of the picture's upper part below it
-        const below = ((r + 0.5) * ch - py) / scale / (pic.height - pic.sy);
-        crest[i] = inks[2] ? smooth(0.42, 0.78, bright) * (1 - smooth(0.05, 0.3, below)) : 0;
-        high[i] = clamp((pic.sy + ((r + 0.5) * ch - py) / scale) / pic.height);
+        const below = (y - py) / scale / (pic.height - pic.sy);
+        crest[i] = smooth(0.42, 0.78, s[0]) * (1 - smooth(0.05, 0.34, below));
+        high[i] = clamp((pic.sy + (y - py) / scale) / pic.height);
+        // the sky: deep at the top, paling down to the skyline, gone below the mountains' feet
+        skyAt[i] = clamp(y / Math.max(1, ebbFrom));
+        sky[i] = 1 - smooth(ebbFrom - 0.25 * unit, ebbFrom + 0.05 * unit, y);
+        warm[i] = Math.exp(-Math.hypot((x - sunX) / 1.6, y - sunY) / (0.55 * unit));
         rank[i] = hash(c, r);
       }
     }
-    // skylines: a cell whose upper neighbor is sky or ground much farther away, drawn as the slope it is part of
-    const near = (i, j) => j >= 0 && j < n && cover[j] > 0.06 && Math.abs(far[j] - far[i]) < 0.03;
-    for (let r = 0; r < rows; r++) {
-      for (let c = 1; c < cols - 1; c++) {
-        const i = r * cols + c;
-        if (cover[i] <= 0.06) continue;
-        const up = r ? far[i - cols] : 1;
-        if (up - far[i] < 0.03) continue;
-        const ul = r > 0 && near(i, i - cols - 1);
-        const ur = r > 0 && near(i, i - cols + 1);
-        const l = near(i, i - 1);
-        const rt = near(i, i + 1);
-        let glyph = '^';
-        if (ul && ur) glyph = '.';
-        else if (ul) glyph = '\\';
-        else if (ur) glyph = '/';
-        else if (l && rt) glyph = '_';
-        else if (l) glyph = '\\';
-        else if (rt) glyph = '/';
-        line[i] = glyph.charCodeAt(0);
-      }
-    }
-    flakes = [];
-    for (let k = Math.round((cols * rows) / 520); k > 0; k--) flakes.push({ x: Math.random() * cols, y: Math.random() * rows, v: 0.5 + Math.random(), k: Math.random() });
     return true;
   }
 
-  // Nine runs of text per row: three inks at three strengths.
-  const LEVELS = [0.4, 0.68, 1];
-  const buckets = Array.from({ length: 9 }, () => []);
+  // dots grouped by colour, each colour one path
+  const groups = new Map();
+  const colour = [0, 0, 0];
+
+  function shade(i, c, r, t, shown) {
+    const T = pal;
+    // the sky's colour and strength
+    const v = skyAt[i];
+    let col = v < 0.55 ? mixc(T.zenith, T.sky, v / 0.55) : mixc(T.sky, T.dawn, smooth(0.55, 1, v) * 0.55);
+    col = mixc(col, T.dawn, clamp(warm[i] * 1.1) * 0.8);
+    let level = sky[i] * (night ? 0.14 + 0.18 * v + 0.4 * warm[i] : 0.08 + 0.14 * v + 0.3 * warm[i]);
+    // a few stars breathe in the upper night
+    if (night && rank[i] < 0.01 && v < 0.6) level = Math.max(level, sky[i] * (0.5 + 0.4 * Math.sin(t * 0.9 + rank[i] * 900)));
+
+    let a = Math.pow(cover[i], 0.55);
+    if (a > 0.02) {
+      // the mountains come out of the mist from the top down, cell by cell
+      if (shown < 1) a *= smooth(0, 0.22, shown * 1.25 - (0.55 * high[i] + 0.3 * rank[i]));
+      // the ground: rock nearer is deeper, snow lit by the low sun, the first light warm on the summit, haze far off
+      let g = mixc(T.near, T.far, Math.pow(far[i], 1.4));
+      g = mixc(g, T.snow, smooth(0.25, 0.85, bright[i]));
+      g = mixc(g, T.crest, crest[i] * 0.85);
+      g = mixc(g, T.sky, Math.pow(far[i], 3) * 0.35);
+      const l = lum(g);
+      let gl = night ? 0.2 + 0.8 * Math.pow(l, 0.85) : 0.2 + 0.8 * Math.pow(1 - l, 0.8);
+      if (crest[i] > 0.2) gl = Math.max(gl, 0.35 + 0.5 * crest[i]);
+      // the mist: veils that drift to the right, thick at the mountains' feet and thin at the summit
+      const veil = smooth(0.4, 0.8, noise(c * 0.03 - t * 0.02, r * 0.11 + t * 0.005) * 0.7 + noise(c * 0.08 - t * 0.04, r * 0.24) * 0.3) * smooth(0.15, 0.7, high[i]);
+      g = mixc(g, T.mist, veil * 0.75);
+      gl += ((night ? 0.32 : 0.18) - gl) * veil * 0.7;
+      col = mixc(col, g, a);
+      level = level * (1 - a) + gl * a;
+    }
+    colour[0] = col[0];
+    colour[1] = col[1];
+    colour[2] = col[2];
+    return level;
+  }
 
   function draw(now) {
     const t = now / 1000;
     const shown = reduce.matches ? 1 : clamp((now - born) / 2600);
-    const w = canvas.width;
-    ctx.clearRect(0, 0, w, canvas.height);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    for (const g of groups.values()) g.length = 0;
     for (let r = 0; r < rows; r++) {
-      let any = false;
-      for (const b of buckets) b.length = 0;
       for (let c = 0; c < cols; c++) {
         const i = r * cols + c;
-        let a = cover[i];
-        let glyph = ' ';
-        let k = -1;
-        if (a > 0.05) {
-          // the mist: veils that drift to the right, thick at the mountains' feet and thin at the summit
-          const veil = smooth(0.42, 0.78, noise(c * 0.021 - t * 0.016, r * 0.085 + t * 0.004) * 0.7 + noise(c * 0.06 - t * 0.03, r * 0.2) * 0.3);
-          a *= 1 - veil * smooth(0.12, 0.62, high[i]) * 0.92;
-          // the mountains come out of the mist from the top down, cell by cell
-          if (shown < 1) a *= smooth(0, 0.22, shown * 1.25 - (0.55 * high[i] + 0.3 * rank[i]));
-          const v = a * value[i];
-          if (line[i] && a > 0.3) {
-            glyph = String.fromCharCode(line[i]);
-            k = glow ? (a > 0.5 ? 2 : 1) : a > 0.62 ? 2 : a > 0.3 ? 1 : 0;
-          } else {
-            // a cell in a hundred changes its character each frame, so that the picture breathes
-            const grain = hash(i, Math.floor(t * FPS)) < 0.012 ? hash(i, Math.floor(t * FPS) + 7) : rank[i];
-            const sunlit = crest[i] > 0.2 + 0.7 * rank[i];
-            // by day the sunlit snow is drawn as light, the denser the brighter, where the rest is drawn as shade
-            const w = sunlit && !glow ? a * (0.3 + 0.7 * crest[i]) : v;
-            const j = Math.round(Math.pow(w, glow ? 0.8 : 0.72) * (RAMP.length - 1) + (grain - 0.5) * 1.1);
-            if (j > 0) {
-              glyph = RAMP[Math.min(RAMP.length - 1, j)];
-              const level = a > 0.66 ? 2 : a > 0.33 ? 1 : 0;
-              k = sunlit ? 6 + level : glow ? (value[i] > 0.5 ? level : 3 + level) : v > 0.36 ? level : 3 + level;
-            }
-          }
-        }
-        for (let b = 0; b < 9; b++) buckets[b].push(b === k ? glyph : ' ');
-        if (k >= 0) any = true;
-      }
-      if (!any) continue;
-      const y = (r + 0.5) * ch;
-      for (let b = 0; b < 9; b++) {
-        const text = buckets[b].join('').trimEnd();
-        if (!text) continue;
-        ctx.fillStyle = inks[Math.floor(b / 3)];
-        ctx.globalAlpha = LEVELS[b % 3];
-        ctx.fillText(text, 0, y);
+        const level = shade(i, c, r, t, shown);
+        const step = Math.max(0, Math.min(3, Math.round(clamp(level) * 3 + BAYER[(r & 3) * 4 + (c & 3)])));
+        if (!step) continue;
+        // in steps of 1/12 per channel, so that a few dozen colours make the picture, as a palette would
+        const key = (Math.round(colour[0] * 12) * 13 + Math.round(colour[1] * 12)) * 13 + Math.round(colour[2] * 12);
+        let g = groups.get(key);
+        if (!g) groups.set(key, (g = []));
+        g.push(c, r, step);
       }
     }
-    // the snow
-    if (!reduce.matches) {
-      ctx.fillStyle = inks[0];
-      for (const f of flakes) {
-        const x = Math.floor(f.x + Math.sin(t * 0.6 + f.k * 40) * 1.5);
-        const y = Math.floor(f.y);
-        ctx.globalAlpha = (0.16 + 0.3 * f.k) * shown;
-        ctx.fillText(f.k > 0.8 ? '*' : f.k > 0.4 ? '·' : '.', x * cw, (y + 0.5) * ch);
-        f.y += f.v * 0.18;
-        f.x += 0.05;
-        if (f.y > rows) {
-          f.y = 0;
-          f.x = Math.random() * cols;
-        }
+    for (const [key, g] of groups) {
+      if (!g.length) continue;
+      const b = key % 13;
+      const gg = Math.floor(key / 13) % 13;
+      const rr = Math.floor(key / 169);
+      ctx.fillStyle = `rgb(${Math.round((rr / 12) * 255)} ${Math.round((gg / 12) * 255)} ${Math.round((b / 12) * 255)})`;
+      ctx.beginPath();
+      for (let k = 0; k < g.length; k += 3) {
+        const x = (g[k] + 0.5) * cell;
+        const y = (g[k + 1] + 0.5) * cell;
+        const rad = DOT[g[k + 2]] * cell;
+        ctx.moveTo(x + rad, y);
+        ctx.arc(x, y, rad, 0, Math.PI * 2);
       }
+      ctx.fill();
     }
-    ctx.globalAlpha = 1;
   }
 
   // Frames ---------------------------------------------------------------------------------------------------------------
