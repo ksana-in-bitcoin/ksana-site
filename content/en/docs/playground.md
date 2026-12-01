@@ -2,7 +2,7 @@
 title: Contract playground
 nav: Playground
 lede: Eight example contracts with a page each, on the public signet. Use them, edit their Rust source, compile it in the browser and deploy your version.
-description: The Ksana contract playground at playground.ksana.network: eight example contracts (counter, asset, KS-20 token, NFT, AMM, lending, multisig, vesting) to use, edit, compile and deploy on the signet, the ABI block its forms follow, and the limits of its compile service.
+description: The Ksana contract playground at playground.ksana.network: eight example contracts (counter, built-in asset, KS-20 token, KS-721 NFT, AMM, lending, multisig, vesting) to use, edit, compile and deploy on the signet, the ABI block its forms follow, and the limits of its compile service.
 ---
 
 The [contract playground]({{playground}}) is a page of its own, beside the [signet wallet](/docs/wallet/). It runs on the [public signet](/docs/signet/), signs every operation in your own wallet and pays the fees in test KSA. The wallet links it from its top bar, its footer and its home, and from a contract's page.
@@ -12,13 +12,15 @@ The [contract playground]({{playground}}) is a page of its own, beside the [sign
 | Example | What it shows | Crate |
 | --- | --- | --- |
 | Counter | the smallest contract: one number anyone can increase | `playground-counter` |
-| Asset | a built-in asset that wallets list: mint up to a cap, burn, send | `mintable-token` |
+| Built-in asset | a built-in asset that wallets list: mint up to a cap, burn, send | `mintable-token` |
 | KS-20 token | a [KS-20](/docs/ks-20/) token: send, approve with an expiry, take with an allowance, burn, mint up to a cap | `token` |
-| NFT | a [KS-721](/docs/ks-721/) collection: mint, send, approve and sell for a fixed price | `nft` |
+| KS-721 NFT | a [KS-721](/docs/ks-721/) collection: mint, send, approve and sell for a fixed price | `nft` |
 | AMM | swaps between two assets, and liquidity shares that earn the fees | `amm` |
 | Lending | supply to earn interest, borrow against collateral, liquidations | `lending` |
 | Multisig | a wallet whose owners approve and run proposals together | `multisig` |
 | Vesting | tokens that release over time to a beneficiary | `vesting` |
+
+The built-in asset, KS-20 token and KS-721 NFT pages sit under one **Tokens** heading in the top bar, with a switch between the three standards. A contract opened by its ID on one of them moves to the page of its own standard, or to the page that already keeps it, and every asset ID and token contract ID links to its page in the explorer.
 
 Each example has four tabs: **App**, a page made for it; **Code**, its Rust source; **Methods**, a form for every method; and **Activity**, the operations this browser sent. The examples build on each other: the AMM, lending and vesting pages offer to deploy an asset first, the asset page starts a pool or a lending market with its asset filled in and links to vesting, and the KS-20 token page starts a pool with the token as a side. [Assets and tokens](/docs/tokens/) explains when to use which. The crates live in `contracts/examples/` of the repository with their native tests; [Example contracts](/docs/example-contracts/#playground-examples) lists them with the others.
 
@@ -65,7 +67,7 @@ The playground’s **AI assistants** page ([`#/ai`]({{playground}}#/ai)) holds a
 
 On an example’s **Code** tab, **Copy for an AI assistant** copies the reference together with the source in the editor, the page and the crate it builds as, and the compiler’s messages about that source, ending with what the assistant is to do: fix the errors, or what you ask next. **Only the code and errors** leaves the reference out, for a conversation that already has it. The text is English, which assistants follow best; copied from the Chinese page, it asks for answers in Chinese.
 
-The assistant answers with a whole `src/lib.rs` and the page that builds it: the Counter page for a contract on the plain SDK, the KS-20 token, NFT or AMM page for one that uses the token standards. Paste it into that page’s **Code** tab and compile it before you deploy.
+The assistant answers with a whole `src/lib.rs` and the page that builds it: the Counter page for a contract on the plain SDK, the KS-20 token, KS-721 NFT or AMM page for one that uses the token standards. Paste it into that page’s **Code** tab and compile it before you deploy.
 
 ## The ABI block
 

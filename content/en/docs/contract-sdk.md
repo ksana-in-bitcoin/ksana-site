@@ -336,7 +336,7 @@ With the feature `standards`, the SDK holds the reference implementations of [KS
 ksana-contract-sdk = { path = "../ksana/crates/ksana-contract-sdk", features = ["standards"] }
 ```
 
-In the playground, the KS-20 token, NFT and AMM pages build with it, and the others without.
+In the playground, the KS-20 token, KS-721 NFT and AMM pages build with it, and the others without.
 
 ### `standard`
 
